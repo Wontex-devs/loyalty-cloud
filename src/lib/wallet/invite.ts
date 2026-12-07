@@ -11,6 +11,22 @@ export function billeterasDe(byCard: Record<string, WalletKind[]>, googleChecked
   return byCard[cardId] ?? (googleChecked ? [] : null);
 }
 
+/** Conexión del iPhone con Lazo: sin ella no se actualizan los sellos en Wallet ni llegan los avisos. */
+export type ConexionApple = "sin-descargar" | "comprobando" | "conectada" | "sin-conectar";
+
+/** El iPhone se registra unos segundos después de guardar el pase; se le da este margen antes de avisar. */
+export const MARGEN_REGISTRO_MS = 25_000;
+
+/**
+ * ¿Quedó conectado el iPhone? Algunos guardan el pase y nunca se registran (Apple no lo garantiza);
+ * desde aquí no se distingue de quien bajó el pase y no tocó «Añadir», así que el aviso sirve para ambos.
+ */
+export function conexionApple(descargadoEn: string | null | undefined, registrado: boolean, ahora = Date.now()): ConexionApple {
+  if (registrado) return "conectada";
+  if (!descargadoEn) return "sin-descargar";
+  return ahora - new Date(descargadoEn).getTime() < MARGEN_REGISTRO_MS ? "comprobando" : "sin-conectar";
+}
+
 /**
  * Mensaje de WhatsApp con el enlace de la tarjeta. Si el cliente aún no la tiene en la
  * billetera, lo invita a guardarla (así le llegan los avisos de sellos, premios y cercanía).

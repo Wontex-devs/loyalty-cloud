@@ -11,6 +11,7 @@ import { formatDate, formatRelative } from "@/lib/utils";
 import { recordarTarjetaAction } from "@/lib/data/nfc-actions";
 import { DEMO_SLUG } from "@/lib/config";
 import { DemoSello } from "./demo-sello";
+import type { ConexionApple } from "@/lib/wallet/invite";
 import type { BusinessBranding, CardStatus } from "@/lib/domain/types";
 
 /** Datos que necesita la tarjeta pública. Coincide con lo que devuelve get_public_card. */
@@ -39,6 +40,7 @@ export function CardScreen({
   isNew,
   googleWallet = false,
   appleWallet = false,
+  conexion,
   onUnsubscribe,
   recordar = true,
 }: {
@@ -46,6 +48,8 @@ export function CardScreen({
   isNew?: boolean;
   googleWallet?: boolean;
   appleWallet?: boolean;
+  /** Si el iPhone quedó conectado con Lazo (solo se consulta en iPhone). */
+  conexion?: ConexionApple;
   /** Retira el consentimiento de marketing de esta tarjeta. */
   onUnsubscribe?: () => Promise<boolean>;
   /** Guardar la tarjeta en este navegador para el toque NFC. No, si aquí está abierto el panel del comercio. */
@@ -161,6 +165,7 @@ export function CardScreen({
             token={data.token}
             google={googleWallet}
             apple={appleWallet}
+            conexion={conexion}
             businessName={data.business.name}
             color={b.cardForeground}
             emphasize={isNew}

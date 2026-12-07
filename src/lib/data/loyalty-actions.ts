@@ -8,6 +8,7 @@
 import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { conexionDeTarjeta } from "@/lib/wallet/apple-server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -125,6 +126,17 @@ export async function premiosDeTarjetaAction(cardId: string): Promise<{ id: stri
     .order("earned_at", { ascending: true });
   const ahora = Date.now();
   return (data ?? []).filter((r) => !r.expires_at || new Date(r.expires_at as string).getTime() > ahora).map((r) => ({ id: r.id as string, name: r.name as string }));
+}
+
+/**
+ * En caja, al sumar un sello: ¿este cliente bajó la tarjeta en un iPhone que no quedó conectado?
+ * La lectura con la sesión de quien atiende comprueba que la tarjeta es de su comercio.
+ */
+export async function iphoneSinConectarAction(cardId: string): Promise<boolean> {
+  if (!z.uuid().safeParse(cardId).success) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.from("loyalty_cards").select("id").eq("id", cardId).maybeSingle();
+  return !!data && (await conexionDeTarjeta({ id: cardId })) === "sin-conectar";
 }
 
 export type VisitActionResult =
