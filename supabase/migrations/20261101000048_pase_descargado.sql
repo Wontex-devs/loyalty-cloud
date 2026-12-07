@@ -1,0 +1,11 @@
+-- =====================================================================
+-- Pase de Apple descargado en un iPhone
+--  * Lazo sabe que un iPhone guardó la tarjeta porque el teléfono se registra. A veces no lo hace
+--    (visto el 6-dic-2026: el pase se descargó varias veces y el iPhone nunca se registró) y el
+--    cliente salía «Sin guardar» aunque la tuviera.
+--  * apple_pass_at guarda la última descarga desde un iPhone. No prueba que la guardara: el panel la
+--    muestra aparte («Descargada en iPhone») y no la cuenta entre quienes reciben avisos.
+--  * Se borra cuando el iPhone avisa que quitó el pase.
+--  * Solo la escribe el servidor (service_role).
+-- =====================================================================
+alter table public.loyalty_cards add column if not exists apple_pass_at timestamptz;

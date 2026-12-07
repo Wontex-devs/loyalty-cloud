@@ -1731,5 +1731,18 @@ console.log("\nMáximo 15 sellos por tarjeta (migración 47)");
   await db.query("update public.loyalty_programs set stamps_required = $2 where business_id = $1", [A, antes.stamps_required]);
 }
 
+console.log("\nPase de Apple descargado (migración 48)");
+{
+  const card = (await db.query("select id from public.loyalty_cards where business_id = $1 limit 1", [A])).rows[0];
+  let r = await asService("update public.loyalty_cards set apple_pass_at = now() where id = $1", [card.id]);
+  check("descarga: el servidor la anota", r.ok && r.affected === 1, r);
+  r = await as(U.ownerA, "select apple_pass_at from public.loyalty_cards where id = $1", [card.id]);
+  check("descarga: el dueño la ve", r.ok && !!r.rows[0]?.apple_pass_at, r);
+  r = await as(U.ownerB, "select apple_pass_at from public.loyalty_cards where id = $1", [card.id]);
+  check("descarga: otro comercio no la ve", !r.ok || r.rows.length === 0, r);
+  r = await as(U.ownerA, "update public.loyalty_cards set apple_pass_at = null where id = $1", [card.id]);
+  check("descarga: el panel no la puede cambiar", !r.ok || r.affected === 0, r);
+}
+
 console.log(`\n${passed} correctas, ${failed} fallidas\n`);
 process.exit(failed ? 1 : 0);

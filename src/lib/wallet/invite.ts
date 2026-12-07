@@ -4,6 +4,14 @@ export type WalletKind = "apple" | "google";
 export const WALLET_LABEL: Record<WalletKind, string> = { apple: "Apple Wallet", google: "Google Wallet" };
 
 /**
+ * Billeteras de una tarjeta: [] = no la tiene guardada; null = no se sabe.
+ * Si Google no respondió, quien no está en Apple Wallet puede tenerla en Google: no se puede decir «Sin guardar».
+ */
+export function billeterasDe(byCard: Record<string, WalletKind[]>, googleChecked: boolean, cardId: string): WalletKind[] | null {
+  return byCard[cardId] ?? (googleChecked ? [] : null);
+}
+
+/**
  * Mensaje de WhatsApp con el enlace de la tarjeta. Si el cliente aún no la tiene en la
  * billetera, lo invita a guardarla (así le llegan los avisos de sellos, premios y cercanía).
  */

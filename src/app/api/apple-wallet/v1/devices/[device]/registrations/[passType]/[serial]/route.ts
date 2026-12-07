@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkAuth } from "@/lib/wallet/apple";
 import { appleWalletConfig } from "@/lib/wallet/config";
-import { cardBySerial } from "@/lib/wallet/apple-server";
+import { cardBySerial, olvidarPaseDescargado } from "@/lib/wallet/apple-server";
 
 type Ctx = { params: Promise<{ device: string; passType: string; serial: string }> };
 
@@ -46,5 +46,6 @@ export async function DELETE(req: Request, ctx: Ctx) {
   const a = await authorize(req, ctx);
   if (!a) return new Response(null, { status: 401 });
   await createAdminClient().from("apple_wallet_registrations").delete().eq("device_library_id", a.device).eq("card_id", a.cardId);
+  await olvidarPaseDescargado([a.cardId]);
   return new Response(null, { status: 200 });
 }

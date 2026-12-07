@@ -15,7 +15,7 @@ import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { publicOrigin } from "@/lib/config";
 import { greetingName } from "@/lib/wallet/messages";
 import { cardMessage, whatsappUrl } from "@/lib/wallet/invite";
-import { useWalletStatus, WalletBadge, walletsOf } from "@/components/business/wallet-status";
+import { soloDescargada, useWalletStatus, WalletBadge, walletsOf } from "@/components/business/wallet-status";
 import { SelloSinQr } from "@/components/business/sello-sin-qr";
 
 
@@ -50,7 +50,7 @@ export default function CustomerDetailPage() {
   const cardUrl = `${publicOrigin()}/card/${card.publicToken}`;
   const wallets = walletsOf(wallet, card.id);
   // El empleado lo envía desde su propio WhatsApp, uno a uno. Sin billetera, lo invita a guardarla.
-  const needsInvite = wallets?.length === 0 && card.status !== "blocked";
+  const needsInvite = wallets?.length === 0 && !soloDescargada(wallet, card.id) && card.status !== "blocked";
   const whatsapp = whatsappUrl(customer.phone, cardMessage(greetingName(customer), business.name, cardUrl, !needsInvite));
   const reversedIds = new Set(visits.filter((v) => v.reversesVisitId).map((v) => v.reversesVisitId));
   const staffName = (id: string) => profiles.find((p) => p.id === id)?.fullName ?? "—";
@@ -279,7 +279,7 @@ export default function CustomerDetailPage() {
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted">Billetera del celular</dt>
                   <dd className="text-right">
-                    <WalletBadge fallo={!wallet.loading && !wallet.ok} wallets={wallets} />
+                    <WalletBadge descargada={soloDescargada(wallet, card.id)} fallo={!wallet.loading} wallets={wallets} />
                   </dd>
                 </div>
               )}
