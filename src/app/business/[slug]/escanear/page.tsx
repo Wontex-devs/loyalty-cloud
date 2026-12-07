@@ -5,17 +5,18 @@ import { Camera, CameraOff, CheckCircle2, Gift, Loader2, MapPin, PartyPopper, Sc
 import { useScope } from "@/components/business/business-shell";
 import { useData } from "@/lib/data/store";
 import { can } from "@/lib/domain/permissions";
-import { findCardByScanCodeAction, premiosDeTarjetaAction } from "@/lib/data/loyalty-actions";
+import { findCardByScanCodeAction, iphoneSinConectarAction, premiosDeTarjetaAction } from "@/lib/data/loyalty-actions";
 import { codigoLegible, esCodigoTarjeta, limpiarCodigo } from "@/lib/domain/code128";
 import { codigoDeLectura } from "@/lib/domain/enlace-sello";
 import { Button, Card, Input, PageHeader, Select } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { AvisoSinConectar } from "@/components/business/aviso-sin-conectar";
 import { BuscarSelloSinQr } from "@/components/business/buscar-sello-sin-qr";
 
 type Estado =
   | { tipo: "esperando" }
   | { tipo: "guardando" }
-  | { tipo: "ok"; nombre: string; sellos: number; requeridos: number; premio: boolean; premios: { id: string; name: string }[] }
+  | { tipo: "ok"; nombre: string; sellos: number; requeridos: number; premio: boolean; premios: { id: string; name: string }[]; sinConectar: boolean }
   | { tipo: "canjeando"; nombre: string; premio: string }
   | { tipo: "canjeado"; nombre: string; premio: string }
   | { tipo: "error"; mensaje: string };
@@ -62,7 +63,7 @@ export default function EscanearPage() {
   useEffect(() => {
     if (estado.tipo !== "ok" && estado.tipo !== "error" && estado.tipo !== "canjeado") return;
     if (estado.tipo === "ok" && estado.premios.length > 0) return;
-    const t = setTimeout(() => setEstado({ tipo: "esperando" }), 4000);
+    const t = setTimeout(() => setEstado({ tipo: "esperando" }), estado.tipo === "ok" && estado.sinConectar ? 10_000 : 4000);
     return () => clearTimeout(t);
   }, [estado]);
 
@@ -96,8 +97,8 @@ export default function EscanearPage() {
         const requeridos = program?.stampsRequired ?? 0;
         const sellos = res.data?.currentStamps ?? Math.min(tarjeta.stamps + 1 + (res.data?.bonusStamps ?? 0), requeridos);
         // Premios por entregar: el que se acaba de ganar y los que tenía de antes.
-        const premios = await premiosDeTarjetaAction(tarjeta.id).catch(() => []);
-        setEstado({ tipo: "ok", nombre: tarjeta.firstName, sellos: Math.min(sellos, requeridos), requeridos, premio: !!res.data?.reward, premios });
+        const [premios, sinConectar] = await Promise.all([premiosDeTarjetaAction(tarjeta.id).catch(() => []), iphoneSinConectarAction(tarjeta.id).catch(() => false)]);
+        setEstado({ tipo: "ok", nombre: tarjeta.firstName, sellos: Math.min(sellos, requeridos), requeridos, premio: !!res.data?.reward, premios, sinConectar });
         setNumero("");
       } catch {
         setEstado({ tipo: "error", mensaje: "No hay conexión. Intenta de nuevo." });
@@ -245,6 +246,7 @@ export default function EscanearPage() {
                     <p className="text-sm">
                       {estado.premio ? "¡Completó su tarjeta!" : `Lleva ${estado.sellos} de ${estado.requeridos}.`}
                     </p>
+                    {estado.sinConectar && <AvisoSinConectar />}
                     {estado.premios.length > 0 && (
                       <div className="mt-3 rounded-lg bg-surface p-3 text-ink">
                         <p className="text-sm font-medium">

@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, PartyPopper, Search, Truck } from "lucide-react";
 import { useScope } from "@/components/business/business-shell";
+import { AvisoSinConectar } from "@/components/business/aviso-sin-conectar";
 import { SelloSinQr } from "@/components/business/sello-sin-qr";
 import { Button, Card, Input } from "@/components/ui";
+import { iphoneSinConectarAction } from "@/lib/data/loyalty-actions";
 import { coincideCliente } from "@/lib/domain/sello-sin-qr";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +20,7 @@ export function BuscarSelloSinQr({ sede }: { sede: string }) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [elegido, setElegido] = useState<string | null>(null);
-  const [hecho, setHecho] = useState<{ nombre: string; premio: boolean; sellos?: number } | null>(null);
+  const [hecho, setHecho] = useState<{ nombre: string; premio: boolean; sellos?: number; sinConectar?: boolean } | null>(null);
 
   const tarjetaDe = useMemo(() => new Map(cards.map((c) => [c.customerId, c])), [cards]);
   const resultados = useMemo(
@@ -48,6 +50,8 @@ export function BuscarSelloSinQr({ sede }: { sede: string }) {
           </p>
         </div>
       )}
+
+      {hecho?.sinConectar && <div className="mb-3"><AvisoSinConectar /></div>}
 
       {!abierto ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -83,6 +87,8 @@ export function BuscarSelloSinQr({ sede }: { sede: string }) {
             onCancelar={() => setElegido(null)}
             onListo={(res) => {
               setHecho({ nombre: cliente.fullName.split(" ")[0], premio: !!res.data?.reward, sellos: res.data?.currentStamps });
+              // Sin frenar la confirmación del sello: el aviso aparece cuando llega la respuesta.
+              void iphoneSinConectarAction(tarjeta.id).then((sinConectar) => sinConectar && setHecho((h) => h && { ...h, sinConectar })).catch(() => {});
               cerrar();
             }}
           />

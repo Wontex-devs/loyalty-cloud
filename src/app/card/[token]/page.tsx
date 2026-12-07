@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { getPublicCard } from "@/lib/data/public";
 import { CardScreen, NotFoundScreen } from "@/components/public/card-screen";
 import { isAppleWalletEnabled, isGoogleWalletEnabled } from "@/lib/wallet/config";
+import { conexionDeTarjeta } from "@/lib/wallet/apple-server";
 import { unsubscribeMarketingAction } from "@/lib/data/loyalty-actions";
 import { tieneSesionDelPanel } from "@/lib/data/recordar-tarjeta";
 
@@ -36,9 +38,13 @@ export default async function CardPage({ params, searchParams }: Props) {
   const data = await getPublicCard(token);
   if (!data) return <NotFoundScreen title="Tarjeta no encontrada" text="Revisa el enlace o pide ayuda en el establecimiento." />;
   const recordar = !(await tieneSesionDelPanel());
+  // Solo en iPhone: la página se refresca cada pocos segundos y a los demás no les sirve este dato.
+  const iphone = /iphone|ipad|ipod/i.test((await headers()).get("user-agent") ?? "");
+  const conexion = iphone && isAppleWalletEnabled() ? await conexionDeTarjeta({ token }) : undefined;
   return (
     <CardScreen
       data={data}
+      conexion={conexion}
       isNew={isNew}
       googleWallet={isGoogleWalletEnabled()}
       appleWallet={isAppleWalletEnabled()}

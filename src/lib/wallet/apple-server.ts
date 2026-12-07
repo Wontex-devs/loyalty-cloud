@@ -11,6 +11,7 @@ import { walletFonts } from "./fonts";
 import { passStrip, type PassStripInput } from "@/components/brand/pass-strip";
 import { buildPkpass, type AppleWalletConfig, type PassMessage } from "./apple";
 import { walletSettings } from "./messages";
+import { conexionApple, type ConexionApple } from "./invite";
 import { passFromCard } from "./pass";
 import { businessPassData } from "./places-server";
 
@@ -31,6 +32,19 @@ export async function cardBySerial(serial: string) {
 export async function marcarPaseDescargado(token: string) {
   const { error } = await createAdminClient().from("loyalty_cards").update({ apple_pass_at: new Date().toISOString() }).eq("public_token", token);
   if (error) console.error("[apple-wallet] descarga", error.message);
+}
+
+/** Conexión del iPhone de una tarjeta. Si algo falla responde «sin-descargar»: mejor callar que alarmar. */
+export async function conexionDeTarjeta(por: { token: string } | { id: string }): Promise<ConexionApple> {
+  const [col, valor] = "token" in por ? ["public_token", por.token] : ["id", por.id];
+  const { data, error } = await createAdminClient()
+    .from("loyalty_cards")
+    .select("apple_pass_at, apple_wallet_registrations(device_library_id)")
+    .eq(col, valor)
+    .maybeSingle();
+  if (error) console.error("[apple-wallet] conexión", error.message);
+  if (error || !data) return "sin-descargar";
+  return conexionApple(data.apple_pass_at as string | null, (data.apple_wallet_registrations as unknown[]).length > 0);
 }
 
 /** El iPhone quitó el pase: ya no cuenta como descargado. */

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Gift, Wallet } from "lucide-react";
+import { Bell, CheckCircle2, Gift, Loader2, RefreshCw, TriangleAlert, Wallet } from "lucide-react";
+import type { ConexionApple } from "@/lib/wallet/invite";
 
 const savedKey = (token: string) => `lazo:billetera:${token}`;
 
@@ -16,6 +17,7 @@ export function WalletButtons({
   token,
   google,
   apple = false,
+  conexion,
   businessName,
   color,
   emphasize = false,
@@ -24,6 +26,8 @@ export function WalletButtons({
   token: string;
   google: boolean;
   apple?: boolean;
+  /** Si este iPhone quedó conectado con Lazo: sin eso no hay avisos ni sellos al día en Wallet. */
+  conexion?: ConexionApple;
   businessName: string;
   /** Color de los íconos (el de la marca). */
   color: string;
@@ -67,6 +71,18 @@ export function WalletButtons({
       </a>
     );
 
+  if (kind === "apple" && conexion === "sin-conectar") return <SinConectar token={token} onActualizar={markSaved} />;
+  if (kind === "apple" && (conexion === "comprobando" || conexion === "conectada"))
+    return (
+      <div className="mt-4 space-y-2">
+        {badge}
+        <p role="status" className="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-[#4a4a4a] shadow-card">
+          {conexion === "conectada" ? <CheckCircle2 className="size-4 text-success" aria-hidden /> : <Loader2 className="size-4 animate-spin" aria-hidden />}
+          {conexion === "conectada" ? "Conectada: te llegan los avisos" : "Comprobando la conexión con tu iPhone…"}
+        </p>
+      </div>
+    );
+
   if (saved && !emphasize) return <div className="mt-4">{badge}</div>;
 
   const wallet = kind === "apple" ? "Apple Wallet" : "la Billetera de Google";
@@ -89,6 +105,31 @@ export function WalletButtons({
         </li>
       </ul>
       <div className="mt-4">{badge}</div>
+    </section>
+  );
+}
+
+/** El iPhone bajó la tarjeta y no se conectó: qué hacer, y un botón para traerla con los sellos al día. */
+function SinConectar({ token, onActualizar }: { token: string; onActualizar: () => void }) {
+  return (
+    <section className="mt-4 rounded-2xl bg-white p-4 text-sm text-[#1a1a1a] shadow-card" aria-labelledby="sin-conectar-titulo">
+      <div className="flex items-center gap-3">
+        <TriangleAlert className="size-6 shrink-0 text-warning" aria-hidden />
+        <h2 id="sin-conectar-titulo" className="font-semibold">
+          Tu tarjeta aún no está conectada
+        </h2>
+      </div>
+      <p className="mt-2 text-[#4a4a4a]">Aunque la veas en Wallet, tus sellos no se actualizan solos ahí ni te llegan los avisos. Tus sellos están guardados. Para conectarla:</p>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-[#4a4a4a]">
+        <li>
+          Toca el botón de abajo y después <strong className="font-semibold text-[#1a1a1a]">«Añadir»</strong>.
+        </li>
+        <li>En Wallet, abre la tarjeta, entra a sus detalles y enciende las actualizaciones automáticas.</li>
+        <li>Si este mensaje sigue, reinicia tu iPhone y repite el primer paso.</li>
+      </ol>
+      <a href={`/card/${token}/apple-wallet`} onClick={onActualizar} className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#1a1a1a] px-4 font-semibold text-white">
+        <RefreshCw className="size-4" aria-hidden /> Actualizar mi tarjeta en Wallet
+      </a>
     </section>
   );
 }
