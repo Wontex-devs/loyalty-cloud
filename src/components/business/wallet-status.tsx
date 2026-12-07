@@ -5,9 +5,9 @@ import { Wallet } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { walletStatusAction, type WalletStatusResult } from "@/lib/data/wallet-status-actions";
-import { WALLET_LABEL, type WalletKind } from "@/lib/wallet/invite";
+import { billeterasDe, WALLET_LABEL, type WalletKind } from "@/lib/wallet/invite";
 
-export type WalletStatus = { loading: true } | { loading: false; ok: false } | { loading: false; ok: true; byCard: Record<string, WalletKind[]>; googleChecked: boolean };
+export type WalletStatus = { loading: true } | { loading: false; ok: false } | { loading: false; ok: true; byCard: Record<string, WalletKind[]>; googleChecked: boolean; descargadas: string[] };
 
 /** Estado de billetera de todas las tarjetas del comercio (se consulta al abrir la página). */
 export function useWalletStatus(businessId: string): WalletStatus {
@@ -15,7 +15,7 @@ export function useWalletStatus(businessId: string): WalletStatus {
   useEffect(() => {
     let alive = true;
     walletStatusAction(businessId)
-      .then((r: WalletStatusResult) => alive && setState(r.ok ? { loading: false, ok: true, byCard: r.byCard, googleChecked: r.googleChecked } : { loading: false, ok: false }))
+      .then((r: WalletStatusResult) => alive && setState(r.ok ? { loading: false, ok: true, byCard: r.byCard, googleChecked: r.googleChecked, descargadas: r.descargadas } : { loading: false, ok: false }))
       .catch(() => alive && setState({ loading: false, ok: false }));
     return () => {
       alive = false;
@@ -24,13 +24,22 @@ export function useWalletStatus(businessId: string): WalletStatus {
   return state;
 }
 
-/** Billeteras de una tarjeta: [] = no la tiene; null = no se sabe (cargando o error). */
+/** Billeteras de una tarjeta: [] = no la tiene; null = no se sabe (cargando, error o Google no respondió). */
 export function walletsOf(status: WalletStatus, cardId: string): WalletKind[] | null {
   if (status.loading || !status.ok) return null;
-  return status.byCard[cardId] ?? [];
+  return billeterasDe(status.byCard, status.googleChecked, cardId);
 }
 
-export function WalletBadge({ wallets, className, fallo }: { wallets: WalletKind[] | null; className?: string; fallo?: boolean }) {
+/** Un iPhone descargó el pase, pero no confirmó que lo guardó: ni «guardada» ni «sin guardar». */
+export const soloDescargada = (status: WalletStatus, cardId: string) => !status.loading && status.ok && status.descargadas.includes(cardId);
+
+export function WalletBadge({ wallets, className, fallo, descargada }: { wallets: WalletKind[] | null; className?: string; fallo?: boolean; descargada?: boolean }) {
+  if (descargada)
+    return (
+      <Badge tone="warning" className={className}>
+        <span title="Descargó la tarjeta en su iPhone, pero el teléfono no confirmó que la guardó. Mientras no confirme, no le llegan los avisos.">Descargada en iPhone</span>
+      </Badge>
+    );
   // Sin dato: mientras consulta se dice; si la consulta falló, una raya en vez de «…» eternos.
   if (wallets === null)
     return (

@@ -9,7 +9,7 @@ import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Progress, S
 import { can } from "@/lib/domain/permissions";
 import { formatDate, formatRelative } from "@/lib/utils";
 import { CARD_STATUS as STATUS_BADGE } from "@/components/business/status";
-import { useWalletStatus, WalletBadge, walletsOf } from "@/components/business/wallet-status";
+import { soloDescargada, useWalletStatus, WalletBadge, walletsOf } from "@/components/business/wallet-status";
 import { cardMessage, whatsappUrl } from "@/lib/wallet/invite";
 import { greetingName } from "@/lib/wallet/messages";
 import { publicOrigin } from "@/lib/config";
@@ -38,7 +38,7 @@ export default function CustomersPage() {
         if (term && !customer.fullName.toLowerCase().includes(term) && !customer.phone.includes(term) && !(customer.email ?? "").includes(term)) return false;
         if (filter === "reward") return card.status === "reward_available";
         if (filter === "inactive") return !card.lastVisitAt || now - new Date(card.lastVisitAt).getTime() > 45 * 86400000;
-        if (filter === "nowallet") return walletsOf(wallet, card.id)?.length === 0 && !customer.anonymizedAt;
+        if (filter === "nowallet") return walletsOf(wallet, card.id)?.length === 0 && !soloDescargada(wallet, card.id) && !customer.anonymizedAt;
         return true;
       })
       .sort((a, b) => (b.card.lastVisitAt ?? "").localeCompare(a.card.lastVisitAt ?? ""));
@@ -46,10 +46,11 @@ export default function CustomersPage() {
 
   const withCard = customers.filter((c) => !c.anonymizedAt && cards.some((k) => k.customerId === c.id));
   const saved = withCard.filter((c) => (walletsOf(wallet, cards.find((k) => k.customerId === c.id)!.id) ?? []).length > 0).length;
+  const sinConfirmar = withCard.filter((c) => soloDescargada(wallet, cards.find((k) => k.customerId === c.id)!.id)).length;
   /** WhatsApp con la invitación a guardar la tarjeta (solo si no la tiene en la billetera). */
   const invite = (customer: (typeof customers)[number], card: (typeof cards)[number]) => {
     const w = walletsOf(wallet, card.id);
-    if (!w || w.length || !customer.phone || customer.anonymizedAt || card.status === "blocked") return null;
+    if (!w || w.length || soloDescargada(wallet, card.id) || !customer.phone || customer.anonymizedAt || card.status === "blocked") return null;
     const url = whatsappUrl(customer.phone, cardMessage(greetingName(customer), business.name, `${publicOrigin()}/card/${card.publicToken}`, false));
     return (
       <a
@@ -98,9 +99,10 @@ export default function CustomersPage() {
           <p>
             <span className="font-semibold">{saved} de {withCard.length}</span> clientes tienen la tarjeta guardada en la billetera del celular.
             <span className="text-muted"> Solo a ellos les llegan los avisos de sellos, premios, promociones y cercanía.</span>
-            {!wallet.googleChecked && <span className="text-muted"> (Por ahora solo se cuenta Apple Wallet.)</span>}
+            {sinConfirmar > 0 && <span className="text-muted"> {sinConfirmar} más {sinConfirmar === 1 ? "la descargó" : "la descargaron"} en iPhone, pero el teléfono no ha confirmado que la guardó.</span>}
+            {!wallet.googleChecked && <span className="text-muted"> (Google Wallet no respondió: falta contar a quienes la tienen en Android. Recarga en un momento.)</span>}
           </p>
-          {saved < withCard.length && filter !== "nowallet" && (
+          {wallet.googleChecked && saved + sinConfirmar < withCard.length && filter !== "nowallet" && (
             <button onClick={() => setFilter("nowallet")} className="shrink-0 text-left font-medium text-cobalt hover:underline">
               Ver quién no la tiene
             </button>
@@ -175,7 +177,7 @@ export default function CustomersPage() {
                     </Td>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <WalletBadge fallo={!wallet.loading && !wallet.ok} wallets={customer.anonymizedAt ? [] : walletsOf(wallet, card.id)} />
+                        <WalletBadge descargada={!customer.anonymizedAt && soloDescargada(wallet, card.id)} fallo={!wallet.loading} wallets={customer.anonymizedAt ? [] : walletsOf(wallet, card.id)} />
                         {invite(customer, card)}
                       </div>
                     </Td>
@@ -201,7 +203,7 @@ export default function CustomersPage() {
                       </div>
                       <Progress value={(card.currentStamps / required) * 100} className="mt-1.5" />
                       <p className="mt-1 text-xs text-muted">Última visita {formatRelative(card.lastVisitAt)}</p>
-                      <WalletBadge fallo={!wallet.loading && !wallet.ok} wallets={customer.anonymizedAt ? [] : walletsOf(wallet, card.id)} className="mt-1.5" />
+                      <WalletBadge descargada={!customer.anonymizedAt && soloDescargada(wallet, card.id)} fallo={!wallet.loading} wallets={customer.anonymizedAt ? [] : walletsOf(wallet, card.id)} className="mt-1.5" />
                     </div>
                   </button>
                   {invite(customer, card) && <div className="absolute right-4 bottom-3">{invite(customer, card)}</div>}

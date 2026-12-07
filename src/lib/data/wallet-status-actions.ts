@@ -4,6 +4,7 @@
  * Qué clientes tienen guardada su tarjeta en la billetera del celular.
  *  * Apple: los iPhone registrados en nuestro servicio web (Apple los borra al quitar el pase).
  *  * Google: los objetos del comercio en Google Wallet con hasUsers = true.
+ *  * «descargadas»: un iPhone bajó el pase pero no se registró. Quizá la tenga; no le llegan avisos.
  * El acceso lo decide RLS: solo se consultan tarjetas que el usuario puede ver.
  */
 import { z } from "zod";
@@ -15,7 +16,7 @@ import { listObjects, savedTokens } from "@/lib/wallet/google";
 import type { WalletKind } from "@/lib/wallet/invite";
 
 export type WalletStatusResult =
-  | { ok: true; byCard: Record<string, WalletKind[]>; googleChecked: boolean }
+  | { ok: true; byCard: Record<string, WalletKind[]>; googleChecked: boolean; descargadas: string[] }
   | { ok: false; message: string };
 
 const cache = new Map<string, { at: number; tokens: Set<string> }>();
@@ -57,10 +58,16 @@ export async function walletStatusAction(businessId: string): Promise<WalletStat
     const tokens = await googleTokens(biz.slug);
     if (tokens) {
       for (const c of cards) if (tokens.has(c.public_token)) add(c.id, "google");
-      googleChecked = true;
     }
+    // Sin Google Wallet configurado nadie puede tenerla ahí: también es una respuesta segura.
+    googleChecked = true;
   } catch (e) {
     console.error("[wallet-status] Google", e instanceof Error ? e.message : e);
   }
-  return { ok: true, byCard, googleChecked };
+  // Aparte, para que el resto funcione aunque falte la migración 48.
+  const bajadas = (await fetchAll((from, to) =>
+    supabase.from("loyalty_cards").select("id").eq("business_id", businessId).not("apple_pass_at", "is", null).order("created_at").range(from, to),
+  )) as { id: string }[];
+  const descargadas = bajadas.map((c) => c.id).filter((id) => !byCard[id]);
+  return { ok: true, byCard, googleChecked, descargadas };
 }

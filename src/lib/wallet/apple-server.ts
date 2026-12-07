@@ -27,6 +27,19 @@ export async function cardBySerial(serial: string) {
   return data ? { cardId: data.id as string, businessId: data.business_id as string, customerId: data.customer_id as string } : null;
 }
 
+/** Anota que un iPhone descargó el pase. Nunca frena la descarga: si falla, solo queda en el registro. */
+export async function marcarPaseDescargado(token: string) {
+  const { error } = await createAdminClient().from("loyalty_cards").update({ apple_pass_at: new Date().toISOString() }).eq("public_token", token);
+  if (error) console.error("[apple-wallet] descarga", error.message);
+}
+
+/** El iPhone quitó el pase: ya no cuenta como descargado. */
+export async function olvidarPaseDescargado(cardIds: string[]) {
+  if (!cardIds.length) return;
+  const { error } = await createAdminClient().from("loyalty_cards").update({ apple_pass_at: null }).in("id", cardIds);
+  if (error) console.error("[apple-wallet] descarga", error.message);
+}
+
 async function png(res: Response) {
   return Buffer.from(await res.arrayBuffer());
 }
@@ -180,7 +193,10 @@ export async function notifyApplePasses(cfg: AppleWalletConfig, target: { cardId
     dead.push(...r.dead);
     r.delivered.forEach((t) => delivered.add(t));
   }
-  if (dead.length) await admin.from("apple_wallet_registrations").delete().in("push_token", dead);
+  if (dead.length) {
+    await admin.from("apple_wallet_registrations").delete().in("push_token", dead);
+    await olvidarPaseDescargado([...new Set((data ?? []).filter((r) => dead.includes(r.push_token as string)).map((r) => r.card_id as string))]);
+  }
   for (const r of data ?? []) if (delivered.has(r.push_token as string)) reached.add(r.card_id as string);
   return reached;
 }
